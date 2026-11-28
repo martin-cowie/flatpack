@@ -5,6 +5,10 @@ edition = "2021"
 description = "An in-memory FTP server that publishes uploaded files to Kafka via a custom SITE SEND command"
 license = "Apache-2.0"
 repository = "https://github.com/martin-cowie/flatpack"
+rust-version = "1.100"
+keywords = ["ftp", "ftp-server", "kafka", "gateway"]
+categories = ["network-programming", "command-line-utilities"]
+exclude = [".cargo/", ".githooks/", ".github/", "CLAUDE.md", "docs/agents/"]
 
 [[bin]]
 name = "flatpack"

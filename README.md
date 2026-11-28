@@ -10,11 +10,16 @@
 An in-memory FTP server built with [libunftp](https://github.com/bolcom/libunftp), which forwards
 uploaded files to [Apache Kafka](https://kafka.apache.org/) on request.
 
+> **Not for untrusted networks.** Nothing is encrypted: FTP usernames and passwords, which are Kafka
+> credentials, cross the network in clear text. See [Authentication](#authentication).
+
 ## Yes, but .. *why*?
 
-I have been asked for this exact integration more than a few times, and thankfully each time my suggested alternative, the excellent [kcat](https://github.com/edenhill/kcat), was adopted instead. But the awful idea stuck with me: surely the unholy union of Kafka and FTP should be possible? IBM's [VAN FTP adapter](https://www.ibm.com/docs/en/ste/8.4.1?topic=overview-van-access-through-ftp-adapter) does something similar, after all. 
+I have been asked for this exact integration<sup>1</sup> more than a few times, and thankfully each time my suggested alternative, the excellent [kcat](https://github.com/edenhill/kcat), was adopted instead. But the awful idea stuck with me: surely the unholy union of Kafka and FTP should be possible? IBM's [VAN FTP adapter](https://www.ibm.com/docs/en/ste/8.4.1?topic=overview-van-access-through-ftp-adapter) does something similar, after all. 
 
 So I built it. 
+
+The name hides FTP and Kafka in its capitals, FlaTPacK. Formerly "ftp-kafka", the project was renamed to respect the Apache Software Foundation's "Kafka" trademark.
 
 In the unlikely case that you find this useful then give this repo a star. 
 
@@ -79,9 +84,23 @@ Traffic is not encrypted: FTP passwords cross the network in clear text, and
 Kafka messages are unencrypted. Every login costs a round trip to the broker, and no
 logins succeed while the broker is unreachable.
 
+## Installing
+
+Pre-built binaries for Linux and macOS are on the
+[releases page](https://github.com/martin-cowie/flatpack/releases).
+
+To install from [crates.io](https://crates.io/crates/flatpack) instead, first install the tools and libraries
+listed under [Building](#building), then run:
+
+```sh
+cargo install flatpack --locked
+```
+
+Either way, the server needs a [configuration file](#configuration).
+
 ## Building
 
-You need [Rust](https://rustup.rs/) (CI uses 1.100.0), and a few native tools and libraries, because
+You need [Rust](https://rustup.rs/) 1.100 or later (CI uses 1.100.0), and a few native tools and libraries, because
 librdkafka is compiled from source and linked against the system's OpenSSL.
 
 On Debian or Ubuntu:
@@ -232,3 +251,5 @@ under Apache-2.0. My profound thanks to their maintainers and contributors.
 ## Hire me
 
 I wrote flatpack, and I am open to permanent or contract roles. If you need help with Rust, Java, TypeScript or Kafka, please [get in touch](https://www.linkedin.com/in/martin-cowie-7015731/).
+
+**1**: FTP to Kafka is not the oddest integration I've implemented. A customer once asked to use [LPD](https://en.wikipedia.org/wiki/Line_Printer_Daemon_protocol) to publish messages to a JMS message bus. To put it another way, they wanted to *print* the messages into the solution. It was pragmatic, but it worked.
