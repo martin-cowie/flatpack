@@ -1,3 +1,4 @@
 /target
 /.claude
 /config.toml
+.DS_Store

@@ -184,24 +184,7 @@ Kafka credentials in memory for the Session (see ADR 0002).
 
 ### Example session
 
-Using [lftp](https://lftp.yar.ru/), whose `site` command passes `SITE SEND` to the server:
-
-```console
-$ lftp -u alice,password123 -p 2121 localhost
-lftp alice@localhost:~> put hello.txt
-13 bytes transferred
-lftp alice@localhost:/> ls
--rwxr-xr-x            1            0            0             13 Nov 25 15:38 hello.txt
-lftp alice@localhost:/> site SEND hello.txt
-200 Sent file "hello.txt" as message to rust-topic. Delivery { partition: 0, offset: 5, timestamp: CreateTime(1795621087855) }
-lftp alice@localhost:/> mv hello.txt world.txt
-rename successful
-lftp alice@localhost:/> get world.txt
-13 bytes transferred
-lftp alice@localhost:/> rm world.txt
-rm ok, `world.txt' removed
-lftp alice@localhost:/> bye
-```
+![Uploading a file over FTP and publishing it to Kafka with SITE SEND](docs/vhs/demo.gif)
 
 ## Testing
 
