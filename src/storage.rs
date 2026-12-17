@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use bytes::Bytes;
 use std::{
     collections::HashMap,
     fmt,
@@ -45,7 +46,7 @@ impl Metadata for MemMetadata {
 
 #[derive(Debug)]
 pub struct MemStorage {
-    files: Arc<Mutex<HashMap<String, Vec<u8>>>>,
+    files: Arc<Mutex<HashMap<String, Bytes>>>,
 }
 
 impl MemStorage {
@@ -65,6 +66,22 @@ impl MemStorage {
     #[allow(dead_code)]
     pub fn file_names(&self) -> Vec<String> {
         self.files.lock().unwrap().keys().cloned().collect()
+    }
+
+    /// Returns the contents of the file at `path`, sharing the stored buffer
+    /// rather than copying it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ErrorKind::PermanentFileNotAvailable`] if there is no such file.
+    pub fn contents<P: AsRef<Path>>(&self, path: P) -> Result<Bytes, Error> {
+        let key = Self::normalize(path.as_ref());
+        self.files
+            .lock()
+            .unwrap()
+            .get(&key)
+            .cloned()
+            .ok_or_else(|| Error::new(ErrorKind::PermanentFileNotAvailable, "File not found"))
     }
 }
 
@@ -132,18 +149,9 @@ impl<U: UserDetail> StorageBackend<U> for MemStorage {
         path: P,
         start_pos: u64,
     ) -> Result<Box<dyn AsyncRead + Send + Sync + Unpin>, Error> {
-        let path = Self::normalize(path.as_ref());
-        let files = self.files.lock().unwrap();
-        match files.get(&path) {
-            Some(data) => {
-                let start = (start_pos as usize).min(data.len());
-                Ok(Box::new(std::io::Cursor::new(data[start..].to_vec())))
-            }
-            None => Err(Error::new(
-                ErrorKind::PermanentFileNotAvailable,
-                "File not found",
-            )),
-        }
+        let contents = self.contents(path)?;
+        let start = (start_pos as usize).min(contents.len());
+        Ok(Box::new(std::io::Cursor::new(contents.slice(start..))))
     }
 
     async fn put<P, R>(
@@ -170,7 +178,7 @@ impl<U: UserDetail> StorageBackend<U> for MemStorage {
             .await
             .map_err(|e| Error::new(ErrorKind::LocalError, e.to_string()))?;
         let size = buf.len() as u64;
-        self.files.lock().unwrap().insert(key, buf);
+        self.files.lock().unwrap().insert(key, Bytes::from(buf));
         Ok(size)
     }
 
@@ -371,6 +379,21 @@ mod tests {
 
         let reader = storage.get(&user(), "hello.txt", 6).await.unwrap();
         assert_eq!(read_all(reader).await, b"world");
+    }
+
+    #[tokio::test]
+    async fn contents_shares_the_stored_buffer() {
+        let storage = MemStorage::new();
+        storage
+            .put(&user(), std::io::Cursor::new(b"hello"), "a.txt", 0)
+            .await
+            .unwrap();
+
+        let first = storage.contents("/a.txt").unwrap();
+        let second = storage.contents("a.txt").unwrap();
+
+        assert_eq!(first, "hello");
+        assert_eq!(first.as_ptr(), second.as_ptr());
     }
 
     #[tokio::test]

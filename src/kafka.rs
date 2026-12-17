@@ -5,8 +5,6 @@ use rdkafka::message::{Header, OwnedHeaders};
 use rdkafka::producer::FutureRecord;
 use serde::Deserialize;
 use std::time::Duration;
-use tokio::io::AsyncReadExt;
-use unftp_core::storage::StorageBackend;
 
 use crate::auth::KafkaUser;
 use crate::session_command::{parse_arguments, SessionCommand};
@@ -218,9 +216,8 @@ impl SessionCommand for KafkaSendHandler {
         let mut results = Vec::new();
         let mut all_ok = true;
         for file_name in &args.file_names {
-            //FIXME: unnecessary copy
-            let mut reader = match context.storage().get(user, file_name, 0).await {
-                Ok(reader) => reader,
+            let payload = match context.storage().contents(file_name) {
+                Ok(payload) => payload,
                 Err(e) => {
                     results.push(format!("\"{}\": {:?}", file_name, e));
                     all_ok = false;
@@ -228,17 +225,10 @@ impl SessionCommand for KafkaSendHandler {
                 }
             };
 
-            let mut payload = Vec::new();
-            if let Err(e) = reader.read_to_end(&mut payload).await {
-                results.push(format!("\"{}\": {:?}", file_name, e));
-                all_ok = false;
-                continue;
-            };
-
             let key = args.key.as_deref().unwrap_or(file_name);
             let message = FutureRecord::to(&topic)
                 .key(key)
-                .payload(&payload)
+                .payload(payload.as_ref())
                 .headers(make_headers(&args.headers));
             match producer.send(message, Duration::from_secs(0)).await {
                 Ok(delivery) => results.push(format!(
