@@ -24,7 +24,7 @@ strip = true
 async-trait = "0.1"
 bytes = "1"
 clap = { version = "4.6.1", features = ["derive"] }
-libunftp = { version = "0.23.1", default-features = false, features = ["ring"] }
+libunftp = { version = "0.27.1", default-features = false, features = ["aws_lc_rs"] }
 rdkafka = { version = "0.39.0", features = ["ssl"] }
 serde = { version = "1", features = ["derive"] }
 shlex = "2.0.1"
@@ -33,7 +33,7 @@ slog-async = "2.8.0"
 slog-term = "2.9.2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "sync", "time"] }
 toml = "1.1.2"
-unftp-core = "0.1.0"
+unftp-core = "0.1.2"
 
 [dev-dependencies]
 tempfile = "3.27.0"

@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use clap::Parser;
-use libunftp::options::{Reply, ReplyCode, SiteCommandContext};
+use libunftp::options::{Reply, ReplyCode, SiteCommandContext, SiteCommandHelp};
 use rdkafka::admin::{AdminOptions, NewTopic, TopicReplication};
 use rdkafka::error::{KafkaError, RDKafkaErrorCode};
 use rdkafka::producer::Producer;
@@ -195,12 +195,16 @@ impl TopicsHandler {
 
 #[async_trait]
 impl SessionCommand for TopicsHandler {
+    fn help(&self) -> SiteCommandHelp {
+        SiteCommandHelp::new("List the Kafka topics")
+    }
+
     async fn run(
         &self,
         user: &KafkaUser,
         context: &SiteCommandContext<MemStorage, KafkaUser>,
     ) -> Reply {
-        let args: TopicsArgs = match parse_arguments(&context.arguments) {
+        let args: TopicsArgs = match parse_arguments(context.arguments()) {
             Ok(args) => args,
             Err(reply) => return reply,
         };
@@ -212,7 +216,7 @@ impl SessionCommand for TopicsHandler {
                     topics_listing(&topics, args.pattern.as_deref()),
                 )
             }
-            Err(e) => Reply::new(ReplyCode::LocalError, &format!("Cannot list topics: {e}")),
+            Err(e) => Reply::new(ReplyCode::LocalError, format!("Cannot list topics: {e}")),
         }
     }
 }
@@ -246,19 +250,23 @@ impl TopicHandler {
 
 #[async_trait]
 impl SessionCommand for TopicHandler {
+    fn help(&self) -> SiteCommandHelp {
+        SiteCommandHelp::new("Show or set the Session topic")
+    }
+
     async fn run(
         &self,
         user: &KafkaUser,
         context: &SiteCommandContext<MemStorage, KafkaUser>,
     ) -> Reply {
-        let args: TopicArgs = match parse_arguments(&context.arguments) {
+        let args: TopicArgs = match parse_arguments(context.arguments()) {
             Ok(args) => args,
             Err(reply) => return reply,
         };
         match (args.create, args.name) {
             (_, None) => Reply::new(
                 ReplyCode::CommandOkay,
-                &format!("Current topic: {}", user.session_topic()),
+                format!("Current topic: {}", user.session_topic()),
             ),
             (false, Some(name)) => set_topic_if_it_exists(user, &name, self.timeout).await,
             (true, Some(name)) => create_topic(user, &name, self.timeout).await,
@@ -274,13 +282,13 @@ async fn set_topic_if_it_exists(user: &KafkaUser, topic: &str, timeout: Duration
     match cluster_topics(user.producer(), timeout).await {
         Ok(topics) if topics.iter().any(|known| known == topic) => {
             user.set_session_topic(topic);
-            Reply::new(ReplyCode::CommandOkay, &format!("Topic set to {topic}"))
+            Reply::new(ReplyCode::CommandOkay, format!("Topic set to {topic}"))
         }
         Ok(_) => Reply::new(
             ReplyCode::FileError,
-            &format!("Topic \"{topic}\" does not exist"),
+            format!("Topic \"{topic}\" does not exist"),
         ),
-        Err(e) => Reply::new(ReplyCode::LocalError, &format!("Cannot check topic: {e}")),
+        Err(e) => Reply::new(ReplyCode::LocalError, format!("Cannot check topic: {e}")),
     }
 }
 
@@ -294,7 +302,7 @@ async fn create_topic(user: &KafkaUser, topic: &str, timeout: Duration) -> Reply
     }
     let admin = match user.admin_client().await {
         Ok(admin) => admin,
-        Err(e) => return Reply::new(ReplyCode::LocalError, &format!("Cannot create topic: {e}")),
+        Err(e) => return Reply::new(ReplyCode::LocalError, format!("Cannot create topic: {e}")),
     };
     let options = AdminOptions::new()
         .request_timeout(Some(timeout))
@@ -306,20 +314,20 @@ async fn create_topic(user: &KafkaUser, topic: &str, timeout: Duration) -> Reply
                 user.set_session_topic(topic);
                 Reply::new(
                     ReplyCode::CommandOkay,
-                    &format!("Topic {topic} created and set"),
+                    format!("Topic {topic} created and set"),
                 )
             }
             Some(Err((_, RDKafkaErrorCode::TopicAlreadyExists))) => Reply::new(
                 ReplyCode::FileError,
-                &format!("Topic \"{topic}\" already exists"),
+                format!("Topic \"{topic}\" already exists"),
             ),
             Some(Err((_, code))) => Reply::new(
                 ReplyCode::FileError,
-                &format!("Cannot create topic \"{topic}\": {code}"),
+                format!("Cannot create topic \"{topic}\": {code}"),
             ),
             None => Reply::new(ReplyCode::LocalError, "The broker did not answer"),
         },
-        Err(e) => Reply::new(ReplyCode::LocalError, &format!("Cannot create topic: {e}")),
+        Err(e) => Reply::new(ReplyCode::LocalError, format!("Cannot create topic: {e}")),
     }
 }
 
@@ -342,7 +350,7 @@ mod tests {
     }
 
     fn session_topic_of(ctx: &SiteCommandContext<MemStorage, KafkaUser>) -> String {
-        (*ctx.user).as_ref().unwrap().session_topic()
+        ctx.user().unwrap().session_topic()
     }
 
     #[tokio::test]
@@ -351,7 +359,7 @@ mod tests {
         let reply = LoggedIn(TopicHandler::new(TIMEOUT)).handle(&ctx).await;
         assert!(is_code(&reply, ReplyCode::CommandOkay));
         assert!(
-            matches!(&reply, Reply::CodeAndMsg { msg, .. } if msg.contains("default-topic")),
+            matches!(&reply, Reply::CodeAndMsg { msg, .. } if msg.as_str().contains("default-topic")),
             "{reply:?}"
         );
     }
@@ -402,7 +410,7 @@ mod tests {
         };
         assert_eq!(code, ReplyCode::FileStatus);
         assert_eq!(
-            lines,
+            lines.iter().map(|line| line.as_str()).collect::<Vec<_>>(),
             vec!["all topics", "alpha", "beta", "listed 2 topics"]
         );
     }
@@ -425,7 +433,7 @@ mod tests {
             panic!("expected a multi-line reply, got {reply:?}");
         };
         assert_eq!(
-            lines,
+            lines.iter().map(|line| line.as_str()).collect::<Vec<_>>(),
             vec![
                 "topics matching orders-*",
                 "orders-eu",
@@ -451,7 +459,7 @@ mod tests {
         };
         assert_eq!(code, ReplyCode::FileStatus);
         assert_eq!(
-            lines,
+            lines.iter().map(|line| line.as_str()).collect::<Vec<_>>(),
             vec!["topics matching nothing-matches", "listed 0 topics"]
         );
     }

@@ -1,6 +1,8 @@
 use async_trait::async_trait;
 use clap::Parser;
-use libunftp::options::{Reply, ReplyCode, SiteCommandContext, SiteCommandHandler};
+use libunftp::options::{
+    Reply, ReplyCode, SiteCommandContext, SiteCommandHandler, SiteCommandHelp,
+};
 
 use crate::auth::KafkaUser;
 use crate::storage::MemStorage;
@@ -11,6 +13,9 @@ use crate::storage::MemStorage;
 /// so that implementations never see that case.
 #[async_trait]
 pub trait SessionCommand: Send + Sync + std::fmt::Debug {
+    /// Returns the text shown by `HELP SITE`.
+    fn help(&self) -> SiteCommandHelp;
+
     /// Runs the command.
     ///
     /// `user` is the Session's logged-in user and `context` carries the
@@ -53,10 +58,14 @@ pub struct LoggedIn<C>(pub C);
 #[async_trait]
 impl<C: SessionCommand> SiteCommandHandler<MemStorage, KafkaUser> for LoggedIn<C> {
     async fn handle(&self, context: &SiteCommandContext<MemStorage, KafkaUser>) -> Reply {
-        match &*context.user {
+        match context.user() {
             Some(user) => self.0.run(user, context).await,
             None => Reply::new(ReplyCode::NotLoggedIn, "Not logged in"),
         }
+    }
+
+    fn help(&self) -> SiteCommandHelp {
+        self.0.help()
     }
 }
 
@@ -70,6 +79,10 @@ mod tests {
 
     #[async_trait]
     impl SessionCommand for Echo {
+        fn help(&self) -> SiteCommandHelp {
+            SiteCommandHelp::new("Reply with the username")
+        }
+
         async fn run(
             &self,
             user: &KafkaUser,

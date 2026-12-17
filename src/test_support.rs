@@ -24,13 +24,10 @@ pub fn context(
     arguments: &str,
     user: Option<KafkaUser>,
 ) -> SiteCommandContext<MemStorage, KafkaUser> {
-    SiteCommandContext {
-        command: command.to_string(),
-        arguments: arguments.to_string(),
-        username: user.as_ref().map(|_| "alice".to_string()),
-        storage: Arc::new(MemStorage::new()),
-        user: Arc::new(user),
-        logger: slog::Logger::root(slog::Discard, slog::o!()),
+    let context = SiteCommandContext::new(command, arguments, Arc::new(MemStorage::new()));
+    match user {
+        Some(user) => context.with_username("alice").with_user(Some(user)),
+        None => context,
     }
 }
 

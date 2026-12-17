@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use clap::Parser;
-use libunftp::options::{Reply, ReplyCode, SiteCommandContext};
+use libunftp::options::{Reply, ReplyCode, SiteCommandContext, SiteCommandHelp};
 use rdkafka::message::{Header, OwnedHeaders};
 use rdkafka::producer::FutureRecord;
 use serde::Deserialize;
@@ -196,13 +196,17 @@ pub struct KafkaSendHandler;
 
 #[async_trait]
 impl SessionCommand for KafkaSendHandler {
+    fn help(&self) -> SiteCommandHelp {
+        SiteCommandHelp::new("Publish uploaded files to Kafka")
+    }
+
     async fn run(
         &self,
         user: &KafkaUser,
         context: &SiteCommandContext<MemStorage, KafkaUser>,
     ) -> Reply {
         // Get and verify arguments
-        let args = match SendArgs::parse(&context.arguments) {
+        let args = match SendArgs::parse(context.arguments()) {
             Ok(args) => args,
             Err(reply) => return reply,
         };
@@ -215,7 +219,7 @@ impl SessionCommand for KafkaSendHandler {
         let mut all_ok = true;
         for file_name in &args.file_names {
             //FIXME: unnecessary copy
-            let mut reader = match context.storage.get(user, file_name, 0).await {
+            let mut reader = match context.storage().get(user, file_name, 0).await {
                 Ok(reader) => reader,
                 Err(e) => {
                     results.push(format!("\"{}\": {:?}", file_name, e));
