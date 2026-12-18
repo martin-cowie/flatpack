@@ -18,6 +18,22 @@ pub fn session_user(brokers: &str, topic: &str) -> KafkaUser {
     KafkaUser::new("alice".to_string(), login, topic.to_string())
 }
 
+/// Like [`session_user`], but a message that cannot be delivered is given up on after `message_timeout_ms`.
+pub fn session_user_with_message_timeout(
+    brokers: &str,
+    topic: &str,
+    message_timeout_ms: u64,
+) -> KafkaUser {
+    let mut client_config = ClientConfig::new();
+    client_config.set("bootstrap.servers", brokers);
+    client_config.set("message.timeout.ms", message_timeout_ms.to_string());
+    let producer: SessionProducer = client_config
+        .create_with_context(AuthContext::default())
+        .unwrap();
+    let login = Login::new(producer, client_config);
+    KafkaUser::new("alice".to_string(), login, topic.to_string())
+}
+
 /// A `SITE <command> <arguments>` context with fresh storage; `user` is `None` for a client not logged in.
 pub fn context(
     command: &str,
