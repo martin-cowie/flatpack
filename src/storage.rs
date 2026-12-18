@@ -84,19 +84,17 @@ impl MemStorage {
             .ok_or_else(|| Error::new(ErrorKind::PermanentFileNotAvailable, "File not found"))
     }
 
-    /// Removes the file at `path`, provided it still holds `contents`, the buffer
-    /// returned earlier by [`MemStorage::contents`].
+    /// Removes the file at `path`, provided it still holds `contents`, as returned
+    /// earlier by [`MemStorage::contents`].
     ///
-    /// A file that has since been overwritten or removed is left alone, so that
-    /// content which was never read is not lost.
+    /// A file that has since been removed, or overwritten with different content,
+    /// is left alone, so that content which was never read is not lost.
     ///
     /// Returns whether the file was removed.
     pub fn remove_if_unchanged<P: AsRef<Path>>(&self, path: P, contents: &Bytes) -> bool {
         let key = Self::normalize(path.as_ref());
         let mut files = self.files.lock().unwrap();
-        let unchanged = files.get(&key).is_some_and(|current| {
-            current.as_ptr() == contents.as_ptr() && current.len() == contents.len()
-        });
+        let unchanged = files.get(&key).is_some_and(|current| current == contents);
         if unchanged {
             files.remove(&key);
         }
@@ -494,7 +492,7 @@ mod tests {
             .unwrap();
         let contents = storage.contents("a.txt").unwrap();
         storage
-            .put(&user(), std::io::Cursor::new(b"a".to_vec()), "a.txt", 0)
+            .put(&user(), std::io::Cursor::new(b"b".to_vec()), "a.txt", 0)
             .await
             .unwrap();
 

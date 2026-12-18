@@ -263,7 +263,6 @@ mod tests {
     use super::*;
     use crate::session_command::LoggedIn;
     use crate::test_support::{context, is_code, session_user, session_user_with_message_timeout};
-    use libunftp::options::SiteCommandHandler;
     use rdkafka::message::Headers;
     use unftp_core::auth::DefaultUser;
     use unftp_core::storage::StorageBackend;
