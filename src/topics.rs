@@ -1,6 +1,8 @@
 use async_trait::async_trait;
 use clap::Parser;
-use libunftp::options::{Reply, ReplyCode, SiteCommandContext, SiteCommandHelp};
+use libunftp::options::{
+    Reply, ReplyCode, SiteCommandContext, SiteCommandHandler, SiteCommandHelp,
+};
 use rdkafka::admin::{AdminOptions, NewTopic, TopicReplication};
 use rdkafka::error::{KafkaError, RDKafkaErrorCode};
 use rdkafka::producer::Producer;
@@ -9,7 +11,7 @@ use std::time::Duration;
 use tokio::task::JoinError;
 
 use crate::auth::{KafkaUser, SessionProducer};
-use crate::session_command::{parse_arguments, SessionCommand};
+use crate::session_command::{logged_in_user, parse_arguments};
 use crate::storage::MemStorage;
 
 const INTERNAL_TOPIC_PREFIX: &str = "_";
@@ -194,16 +196,16 @@ impl TopicsHandler {
 }
 
 #[async_trait]
-impl SessionCommand for TopicsHandler {
+impl SiteCommandHandler<MemStorage, KafkaUser> for TopicsHandler {
     fn help(&self) -> SiteCommandHelp {
         SiteCommandHelp::new("List the Kafka topics")
     }
 
-    async fn run(
-        &self,
-        user: &KafkaUser,
-        context: &SiteCommandContext<MemStorage, KafkaUser>,
-    ) -> Reply {
+    async fn handle(&self, context: &SiteCommandContext<MemStorage, KafkaUser>) -> Reply {
+        let user = match logged_in_user(context) {
+            Ok(user) => user,
+            Err(refusal) => return refusal,
+        };
         let args: TopicsArgs = match parse_arguments(context.arguments()) {
             Ok(args) => args,
             Err(reply) => return reply,
@@ -249,16 +251,16 @@ impl TopicHandler {
 }
 
 #[async_trait]
-impl SessionCommand for TopicHandler {
+impl SiteCommandHandler<MemStorage, KafkaUser> for TopicHandler {
     fn help(&self) -> SiteCommandHelp {
         SiteCommandHelp::new("Show or set the Session topic")
     }
 
-    async fn run(
-        &self,
-        user: &KafkaUser,
-        context: &SiteCommandContext<MemStorage, KafkaUser>,
-    ) -> Reply {
+    async fn handle(&self, context: &SiteCommandContext<MemStorage, KafkaUser>) -> Reply {
+        let user = match logged_in_user(context) {
+            Ok(user) => user,
+            Err(refusal) => return refusal,
+        };
         let args: TopicArgs = match parse_arguments(context.arguments()) {
             Ok(args) => args,
             Err(reply) => return reply,
@@ -336,7 +338,6 @@ mod tests {
     use super::*;
     use crate::session_command::LoggedIn;
     use crate::test_support::{context, is_code, session_user};
-    use libunftp::options::SiteCommandHandler;
     use rdkafka::mocking::MockCluster;
 
     const TIMEOUT: Duration = Duration::from_secs(2);
