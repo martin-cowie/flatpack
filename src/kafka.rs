@@ -1,13 +1,15 @@
 use async_trait::async_trait;
 use clap::Parser;
-use libunftp::options::{Reply, ReplyCode, SiteCommandContext, SiteCommandHelp};
+use libunftp::options::{
+    Reply, ReplyCode, SiteCommandContext, SiteCommandHandler, SiteCommandHelp,
+};
 use rdkafka::message::{Header, OwnedHeaders};
 use rdkafka::producer::FutureRecord;
 use serde::Deserialize;
 use std::time::Duration;
 
 use crate::auth::KafkaUser;
-use crate::session_command::{parse_arguments, SessionCommand};
+use crate::session_command::{logged_in_user, parse_arguments};
 use crate::storage::MemStorage;
 
 // MARK: Config
@@ -193,16 +195,16 @@ fn make_headers(pairs: &[(String, String)]) -> OwnedHeaders {
 pub struct KafkaSendHandler;
 
 #[async_trait]
-impl SessionCommand for KafkaSendHandler {
+impl SiteCommandHandler<MemStorage, KafkaUser> for KafkaSendHandler {
     fn help(&self) -> SiteCommandHelp {
         SiteCommandHelp::new("Publish uploaded files to Kafka")
     }
 
-    async fn run(
-        &self,
-        user: &KafkaUser,
-        context: &SiteCommandContext<MemStorage, KafkaUser>,
-    ) -> Reply {
+    async fn handle(&self, context: &SiteCommandContext<MemStorage, KafkaUser>) -> Reply {
+        let user = match logged_in_user(context) {
+            Ok(user) => user,
+            Err(refusal) => return refusal,
+        };
         // Get and verify arguments
         let args = match SendArgs::parse(context.arguments()) {
             Ok(args) => args,
@@ -258,7 +260,6 @@ mod tests {
     use super::*;
     use crate::session_command::LoggedIn;
     use crate::test_support::{context, is_code, session_user};
-    use libunftp::options::SiteCommandHandler;
     use rdkafka::message::Headers;
 
     /// A `config.toml` holding only the `[kafka]` table.

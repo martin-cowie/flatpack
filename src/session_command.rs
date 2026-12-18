@@ -7,28 +7,6 @@ use libunftp::options::{
 use crate::auth::KafkaUser;
 use crate::storage::MemStorage;
 
-/// A `SITE` command that acts for the user logged in to the Session.
-///
-/// Register it with [`LoggedIn`], which refuses clients that are not logged in
-/// so that implementations never see that case.
-#[async_trait]
-pub trait SessionCommand: Send + Sync + std::fmt::Debug {
-    /// Returns the text shown by `HELP SITE`.
-    fn help(&self) -> SiteCommandHelp;
-
-    /// Runs the command.
-    ///
-    /// `user` is the Session's logged-in user and `context` carries the
-    /// command's arguments and the Session's storage.
-    ///
-    /// Returns the reply to send to the client.
-    async fn run(
-        &self,
-        user: &KafkaUser,
-        context: &SiteCommandContext<MemStorage, KafkaUser>,
-    ) -> Reply;
-}
-
 /// Parses a `SITE` command's argument string, split as a shell would, into `T`.
 ///
 /// Returns the parsed arguments.
@@ -50,17 +28,31 @@ pub fn parse_arguments<T: Parser>(raw: &str) -> Result<T, Reply> {
     })
 }
 
-/// Adapts a [`SessionCommand`] into a [`SiteCommandHandler`] that refuses
-/// clients that are not logged in.
+/// Returns the logged-in user of the Session behind `context`.
+///
+/// # Errors
+/// Returns a `530` reply when the client is not logged in.
+pub fn logged_in_user(
+    context: &SiteCommandContext<MemStorage, KafkaUser>,
+) -> Result<&KafkaUser, Reply> {
+    context
+        .user()
+        .ok_or_else(|| Reply::new(ReplyCode::NotLoggedIn, "Not logged in"))
+}
+
+/// Wraps a [`SiteCommandHandler`] so that clients that are not logged in are
+/// refused with `530` before the handler runs.
 #[derive(Debug)]
-pub struct LoggedIn<C>(pub C);
+pub struct LoggedIn<H>(pub H);
 
 #[async_trait]
-impl<C: SessionCommand> SiteCommandHandler<MemStorage, KafkaUser> for LoggedIn<C> {
+impl<H: SiteCommandHandler<MemStorage, KafkaUser>> SiteCommandHandler<MemStorage, KafkaUser>
+    for LoggedIn<H>
+{
     async fn handle(&self, context: &SiteCommandContext<MemStorage, KafkaUser>) -> Reply {
-        match context.user() {
-            Some(user) => self.0.run(user, context).await,
-            None => Reply::new(ReplyCode::NotLoggedIn, "Not logged in"),
+        match logged_in_user(context) {
+            Ok(_) => self.0.handle(context).await,
+            Err(refusal) => refusal,
         }
     }
 
@@ -78,30 +70,47 @@ mod tests {
     struct Echo;
 
     #[async_trait]
-    impl SessionCommand for Echo {
+    impl SiteCommandHandler<MemStorage, KafkaUser> for Echo {
         fn help(&self) -> SiteCommandHelp {
             SiteCommandHelp::new("Reply with the username")
         }
 
-        async fn run(
-            &self,
-            user: &KafkaUser,
-            _context: &SiteCommandContext<MemStorage, KafkaUser>,
-        ) -> Reply {
-            Reply::new(ReplyCode::CommandOkay, user.username())
+        async fn handle(&self, _context: &SiteCommandContext<MemStorage, KafkaUser>) -> Reply {
+            Reply::new(ReplyCode::CommandOkay, "echo")
         }
+    }
+
+    fn anonymous_context() -> SiteCommandContext<MemStorage, KafkaUser> {
+        context("ECHO", "", None)
+    }
+
+    fn logged_in_context() -> SiteCommandContext<MemStorage, KafkaUser> {
+        context("ECHO", "", Some(session_user("127.0.0.1:1", "topic")))
+    }
+
+    #[test]
+    fn logged_in_user_refuses_a_client_that_is_not_logged_in() {
+        let ctx = anonymous_context();
+        let refusal = logged_in_user(&ctx).unwrap_err();
+        assert!(is_code(&refusal, ReplyCode::NotLoggedIn));
+    }
+
+    #[test]
+    fn logged_in_user_returns_the_logged_in_user() {
+        let ctx = logged_in_context();
+        assert_eq!(logged_in_user(&ctx).unwrap().username(), "alice");
     }
 
     #[tokio::test]
     async fn a_client_that_is_not_logged_in_is_refused() {
-        let ctx = context("ECHO", "", None);
+        let ctx = anonymous_context();
         let reply = LoggedIn(Echo).handle(&ctx).await;
         assert!(is_code(&reply, ReplyCode::NotLoggedIn));
     }
 
     #[tokio::test]
     async fn a_logged_in_client_reaches_the_command() {
-        let ctx = context("ECHO", "", Some(session_user("127.0.0.1:1", "topic")));
+        let ctx = logged_in_context();
         let reply = LoggedIn(Echo).handle(&ctx).await;
         assert!(is_code(&reply, ReplyCode::CommandOkay));
     }

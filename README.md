@@ -32,6 +32,7 @@ In the unlikely case that you find this useful then give this repo a star.
 - Custom `SITE SEND` command publishes one or more uploaded files to a Kafka topic. Run `SITE SEND -h` for options
 - Custom `SITE TOPIC` command reports or sets the Session topic used by `SITE SEND`. Run `SITE TOPIC -h` for options
 - Custom `SITE TOPICS` command lists the topics on the cluster. Run `SITE TOPICS -h` for options
+- Custom `SITE HASH` command reports the SHA-256, SHA-1, MD5 or CRC32 digest of uploaded files, to check they arrived intact before `SITE SEND`
 
 ## Configuration
 
@@ -153,6 +154,7 @@ lftp -u alice,password123 ftp://127.0.0.1:2121
 | `SITE SEND [-t\|--topic <topic>] [--key <key>] [--header <name>=<value>]... <file>...` | Publish one or more uploaded files to Kafka |
 | `SITE TOPICS [<glob>]` | List the topics on the Kafka cluster, one per line |
 | `SITE TOPIC [-c] [<topic>]` | Report the Session topic, set it, or with `-c` create the topic and set it |
+| `SITE HASH [-a SHA-256\|SHA-1\|MD5\|CRC32] [--] <path>...` | Report the digest of each uploaded file; SHA-256 by default |
 
 `SITE SEND` publishes each named file as a separate Kafka message, and replies with each delivery's partition, offset and timestamp.
 Each message's key is the originating file name. Use `--key <key>` to override that.
@@ -168,6 +170,9 @@ contain `=`. Quote an argument that contains spaces:
 ```
 SITE SEND --header content-type=application/json --header "source=ftp gateway" a.json b.json
 ```
+
+`SITE HASH` replies `<algorithm> <digest> <path>` for each path, with `213` when every path was hashed and
+`550` if any failed. It has no `-h` option: a bad argument replies `501` with a usage line.
 
 `SITE TOPICS` lists the cluster's topics, sorted, queried with the Session's Kafka credentials. An
 optional glob narrows the list: `*` matches any run of characters and `?` matches one, and the whole

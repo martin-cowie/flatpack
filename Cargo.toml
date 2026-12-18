@@ -34,6 +34,7 @@ slog-term = "2.9.2"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "sync", "time"] }
 toml = "1.1.2"
 unftp-core = "0.1.2"
+unftp-site-hash = "0.2.0"
 
 [dev-dependencies]
 tempfile = "3.27.0"
