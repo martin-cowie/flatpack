@@ -2,7 +2,8 @@
 # TCP port the FTP server listens on
 port = 2121
 
-# Ports for passive-mode data transfers, as "<first>-<last>"
+# Ports for passive-mode data transfers, as "<first>-<last>".
+# In Docker, use a small range such as "40000-40099" and publish exactly that range.
 passive_ports = "50000-65535"
 
 # trace, debug, info, warn or error
