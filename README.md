@@ -142,10 +142,18 @@ The [`Dockerfile`](Dockerfile) builds an image whose entry point is `flatpack`, 
 
 ```sh
 docker build -t flatpack .
-docker run --rm -v "$PWD/config.toml:/etc/flatpack/config.toml:ro" -p 2121:2121 flatpack
+docker run --rm -v "$PWD/config.toml:/etc/flatpack/config.toml:ro" \
+  -p 2121:2121 -p 40000-40099:40000-40099 flatpack
 ```
 
-Passive mode needs its ports reachable too, so a client outside Docker needs `-p 50000-65535:50000-65535` as well.
+Inside the container, `localhost` is the container itself, so `[kafka] brokers` must name an address the container can reach: another container on a shared Docker network, or `host.docker.internal` for Kafka on the host.
+
+Passive-mode data transfers need ports published too. Publishing the default `50000-65535` range is very slow, and fails if the host already uses any of those ports, so set a small range outside the ephemeral block in `config.toml` and publish exactly that range:
+
+```toml
+[server]
+passive_ports = "40000-40099"
+```
 
 [`docs/vhs/compose.yaml`](docs/vhs/compose.yaml) runs a complete demonstration: a single Kafka broker, Flatpack listening on the default FTP port 21 as host `flatpack`, and an `lftp` client container on the same private network, so nothing is published to your machine:
 
