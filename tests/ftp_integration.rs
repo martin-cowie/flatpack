@@ -100,6 +100,48 @@ fn site_send_without_a_file_name_is_a_syntax_error() {
 }
 
 #[test]
+fn site_hash_reports_the_digest_of_an_uploaded_file() {
+    let server = TestServer::start();
+    let mut client = server.connect();
+    client.login(USERNAME, PASSWORD);
+    client.store("abc.txt", b"abc");
+
+    let sha256 = client.command_expecting("213", "SITE HASH abc.txt");
+    let md5 = client.command_expecting("213", "SITE HASH -a MD5 abc.txt");
+    let missing = client.command_expecting("550", "SITE HASH missing.txt");
+
+    assert!(
+        sha256.contains(
+            "SHA-256 ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad abc.txt"
+        ),
+        "{sha256}"
+    );
+    assert!(
+        md5.contains("MD5 900150983cd24fb0d6963f7d28e17f72 abc.txt"),
+        "{md5}"
+    );
+    assert!(missing.contains("missing.txt"), "{missing}");
+}
+
+#[test]
+fn site_hash_with_an_unknown_algorithm_is_a_syntax_error() {
+    let server = TestServer::start();
+    let mut client = server.connect();
+    client.login(USERNAME, PASSWORD);
+    client.store("abc.txt", b"abc");
+
+    client.command_expecting("501", "SITE HASH -a ROT13 abc.txt");
+}
+
+#[test]
+fn site_hash_refuses_a_client_that_is_not_logged_in() {
+    let server = TestServer::start();
+    let mut client = server.connect();
+
+    client.command_expecting("530", "SITE HASH abc.txt");
+}
+
+#[test]
 fn each_session_gets_isolated_storage() {
     let server = TestServer::start();
 

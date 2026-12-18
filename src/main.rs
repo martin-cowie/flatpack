@@ -20,6 +20,7 @@ use slog::{o, Drain};
 use std::sync::Arc;
 use storage::MemStorage;
 use topics::{TopicHandler, TopicsHandler};
+use unftp_site_hash::HashCommandHandler;
 
 const BIN_NAME: &str = env!("CARGO_BIN_NAME");
 
@@ -85,6 +86,7 @@ async fn main() -> std::process::ExitCode {
             .site_command("send", LoggedIn(KafkaSendHandler))
             .site_command("topics", LoggedIn(TopicsHandler::new(metadata_timeout)))
             .site_command("topic", LoggedIn(TopicHandler::new(metadata_timeout)))
+            .site_command("hash", HashCommandHandler::default())
             .build()
         {
             Ok(server) => server,
