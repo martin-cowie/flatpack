@@ -135,6 +135,27 @@ The server listens on `0.0.0.0:2121`, or on the `[server] port` from `config.tom
 
 The server reads `config.toml` from the current directory. Use `--config <path>` (or `-c`) to read a different file.
 
+### Running in Docker
+
+The [`Dockerfile`](Dockerfile) builds an image whose entry point is `flatpack`, reading `/etc/flatpack/config.toml`:
+
+```sh
+docker build -t flatpack .
+docker run --rm -v "$PWD/config.toml:/etc/flatpack/config.toml:ro" -p 2121:2121 flatpack
+```
+
+Passive mode needs its ports reachable too, so a client outside Docker needs `-p 50000-65535:50000-65535` as well.
+
+[`docs/vhs/compose.yaml`](docs/vhs/compose.yaml) runs a complete demonstration: a single Kafka broker, Flatpack listening on the default FTP port 21 as host `flatpack`, and an `lftp` client container on the same private network, so nothing is published to your machine:
+
+```sh
+cd docs/vhs
+docker compose up -d --build --wait flatpack
+docker compose run --rm client
+```
+
+Then, in the client's shell, `lftp flatpack`. Run `docker compose down` afterwards. `make` in the same directory re-records `demo.gif`.
+
 ## Usage
 
 Connect with any FTP client. Example using `lftp`:

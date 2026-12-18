@@ -1,0 +1,6 @@
+target
+.git
+.claude
+docs
+tests
+config.toml
