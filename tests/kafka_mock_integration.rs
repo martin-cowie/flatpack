@@ -56,6 +56,41 @@ fn site_send_attaches_headers_in_the_order_given() {
 }
 
 #[test]
+fn site_send_removes_the_file_once_it_is_delivered() {
+    let kafka = MockKafka::start();
+    let server = kafka.ftp_server();
+    let mut client = logged_in_client(&server);
+    client.store("hello.txt", b"hello kafka");
+
+    client.command_expecting("2", "SITE SEND hello.txt");
+
+    let (reply, content) = client.retrieve("hello.txt");
+    assert!(reply.starts_with("550"), "{reply}");
+    assert!(content.is_empty());
+    assert_eq!(
+        kafka.consume_one().payload(),
+        Some("hello kafka".as_bytes())
+    );
+}
+
+#[test]
+fn site_send_removes_only_the_files_it_delivered() {
+    let kafka = MockKafka::start();
+    let server = kafka.ftp_server();
+    let mut client = logged_in_client(&server);
+    client.store("sent.txt", b"sent");
+    client.store("kept.txt", b"kept");
+
+    client.command_expecting("4", "SITE SEND sent.txt missing.txt");
+
+    let (sent, _) = client.retrieve("sent.txt");
+    let (kept, content) = client.retrieve("kept.txt");
+    assert!(sent.starts_with("550"), "{sent}");
+    assert!(kept.starts_with("226"), "{kept}");
+    assert_eq!(content, b"kept");
+}
+
+#[test]
 fn site_topic_reports_the_default_topic_on_a_fresh_session() {
     let kafka = MockKafka::start();
     let server = kafka.ftp_server();

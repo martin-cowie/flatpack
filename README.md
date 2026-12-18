@@ -151,12 +151,13 @@ lftp -u alice,password123 ftp://127.0.0.1:2121
 | `RETR <file>` | Download a file |
 | `DELE <file>` | Delete a file |
 | `RNFR`/`RNTO` | Rename a file |
-| `SITE SEND [-t\|--topic <topic>] [--key <key>] [--header <name>=<value>]... <file>...` | Publish one or more uploaded files to Kafka |
+| `SITE SEND [-t\|--topic <topic>] [--key <key>] [--header <name>=<value>]... <file>...` | Publish one or more uploaded files to Kafka, removing each once sent |
 | `SITE TOPICS [<glob>]` | List the topics on the Kafka cluster, one per line |
 | `SITE TOPIC [-c] [<topic>]` | Report the Session topic, set it, or with `-c` create the topic and set it |
 | `SITE HASH [-a SHA-256\|SHA-1\|MD5\|CRC32] [--] <path>...` | Report the digest of each uploaded file; SHA-256 by default |
 
 `SITE SEND` publishes each named file as a separate Kafka message, and replies with each delivery's partition, offset and timestamp.
+Once Kafka confirms a file's delivery, the file is removed from the Session's storage. A file that fails to send stays, and can be sent again.
 Each message's key is the originating file name. Use `--key <key>` to override that.
 The destination Kafka topic is, in order of precedence:
 1. The value of the `--topic` switch

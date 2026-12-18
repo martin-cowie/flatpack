@@ -83,6 +83,25 @@ impl MemStorage {
             .cloned()
             .ok_or_else(|| Error::new(ErrorKind::PermanentFileNotAvailable, "File not found"))
     }
+
+    /// Removes the file at `path`, provided it still holds `contents`, the buffer
+    /// returned earlier by [`MemStorage::contents`].
+    ///
+    /// A file that has since been overwritten or removed is left alone, so that
+    /// content which was never read is not lost.
+    ///
+    /// Returns whether the file was removed.
+    pub fn remove_if_unchanged<P: AsRef<Path>>(&self, path: P, contents: &Bytes) -> bool {
+        let key = Self::normalize(path.as_ref());
+        let mut files = self.files.lock().unwrap();
+        let unchanged = files.get(&key).is_some_and(|current| {
+            current.as_ptr() == contents.as_ptr() && current.len() == contents.len()
+        });
+        if unchanged {
+            files.remove(&key);
+        }
+        unchanged
+    }
 }
 
 #[async_trait]
@@ -451,6 +470,42 @@ mod tests {
 
         storage.del(&user(), "a.txt").await.unwrap();
         assert!(storage.file_names().is_empty());
+    }
+
+    #[tokio::test]
+    async fn remove_if_unchanged_removes_a_file_that_still_holds_the_contents_read() {
+        let storage = MemStorage::new();
+        storage
+            .put(&user(), std::io::Cursor::new(b"a".to_vec()), "a.txt", 0)
+            .await
+            .unwrap();
+        let contents = storage.contents("a.txt").unwrap();
+
+        assert!(storage.remove_if_unchanged("a.txt", &contents));
+        assert!(storage.file_names().is_empty());
+    }
+
+    #[tokio::test]
+    async fn remove_if_unchanged_keeps_a_file_overwritten_since_it_was_read() {
+        let storage = MemStorage::new();
+        storage
+            .put(&user(), std::io::Cursor::new(b"a".to_vec()), "a.txt", 0)
+            .await
+            .unwrap();
+        let contents = storage.contents("a.txt").unwrap();
+        storage
+            .put(&user(), std::io::Cursor::new(b"a".to_vec()), "a.txt", 0)
+            .await
+            .unwrap();
+
+        assert!(!storage.remove_if_unchanged("a.txt", &contents));
+        assert_eq!(storage.file_names(), vec!["a.txt".to_string()]);
+    }
+
+    #[test]
+    fn remove_if_unchanged_ignores_a_missing_file() {
+        let storage = MemStorage::new();
+        assert!(!storage.remove_if_unchanged("missing.txt", &Bytes::from_static(b"a")));
     }
 
     #[tokio::test]

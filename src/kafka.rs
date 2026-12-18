@@ -197,7 +197,7 @@ pub struct KafkaSendHandler;
 #[async_trait]
 impl SiteCommandHandler<MemStorage, KafkaUser> for KafkaSendHandler {
     fn help(&self) -> SiteCommandHelp {
-        SiteCommandHelp::new("Publish uploaded files to Kafka")
+        SiteCommandHelp::new("Publish uploaded files to Kafka, removing each once sent")
     }
 
     async fn handle(&self, context: &SiteCommandContext<MemStorage, KafkaUser>) -> Reply {
@@ -233,10 +233,13 @@ impl SiteCommandHandler<MemStorage, KafkaUser> for KafkaSendHandler {
                 .payload(payload.as_ref())
                 .headers(make_headers(&args.headers));
             match producer.send(message, Duration::from_secs(0)).await {
-                Ok(delivery) => results.push(format!(
-                    "Sent file \"{}\" as message to {}. {:?}",
-                    file_name, topic, delivery
-                )),
+                Ok(delivery) => {
+                    context.storage().remove_if_unchanged(file_name, &payload);
+                    results.push(format!(
+                        "Sent file \"{}\" as message to {}. {:?}",
+                        file_name, topic, delivery
+                    ));
+                }
                 Err((kerr, _)) => {
                     results.push(format!("\"{}\": {:?}", file_name, kerr));
                     all_ok = false;
@@ -259,8 +262,11 @@ impl SiteCommandHandler<MemStorage, KafkaUser> for KafkaSendHandler {
 mod tests {
     use super::*;
     use crate::session_command::LoggedIn;
-    use crate::test_support::{context, is_code, session_user};
+    use crate::test_support::{context, is_code, session_user, session_user_with_message_timeout};
+    use libunftp::options::SiteCommandHandler;
     use rdkafka::message::Headers;
+    use unftp_core::auth::DefaultUser;
+    use unftp_core::storage::StorageBackend;
 
     /// A `config.toml` holding only the `[kafka]` table.
     #[derive(Debug, Deserialize)]
@@ -287,6 +293,26 @@ mod tests {
         let ctx = send_context("missing.txt");
         let reply = LoggedIn(KafkaSendHandler).handle(&ctx).await;
         assert!(is_code(&reply, ReplyCode::LocalError));
+    }
+
+    #[tokio::test]
+    async fn run_keeps_a_file_whose_delivery_fails() {
+        let user = session_user_with_message_timeout("127.0.0.1:1", "test-topic", 200);
+        let ctx = context("SEND", "a.txt", Some(user));
+        ctx.storage()
+            .put(
+                &DefaultUser,
+                std::io::Cursor::new(b"a".to_vec()),
+                "a.txt",
+                0,
+            )
+            .await
+            .unwrap();
+
+        let reply = LoggedIn(KafkaSendHandler).handle(&ctx).await;
+
+        assert!(is_code(&reply, ReplyCode::LocalError));
+        assert_eq!(ctx.storage().file_names(), vec!["a.txt".to_string()]);
     }
 
     #[test]
