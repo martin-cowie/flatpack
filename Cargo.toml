@@ -8,7 +8,7 @@ repository = "https://github.com/martin-cowie/flatpack"
 rust-version = "1.100"
 keywords = ["ftp", "ftp-server", "kafka", "gateway"]
 categories = ["network-programming", "command-line-utilities"]
-exclude = [".cargo/", ".githooks/", ".github/", "CLAUDE.md", "docs/agents/"]
+exclude = [".cargo/", ".githooks/", ".github/", ".dockerignore", "Dockerfile", "CLAUDE.md", "docs/agents/"]
 
 [[bin]]
 name = "flatpack"

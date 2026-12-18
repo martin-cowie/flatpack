@@ -1,0 +1,6 @@
+[server]
+port = 21
+
+[kafka]
+brokers = "kafka:9092"
+default_topic = "demo-topic"
