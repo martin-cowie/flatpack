@@ -142,6 +142,23 @@ fn site_hash_refuses_a_client_that_is_not_logged_in() {
 }
 
 #[test]
+fn passive_data_channels_use_the_configured_port_range() {
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let server =
+        TestServer::start_with_server_settings(&format!("passive_ports = \"{port}-{port}\""));
+    let mut client = server.connect();
+    client.login(USERNAME, PASSWORD);
+
+    let data = client.passive_data_channel();
+
+    assert_eq!(data.peer_addr().unwrap().port(), port);
+}
+
+#[test]
 fn each_session_gets_isolated_storage() {
     let server = TestServer::start();
 

@@ -55,6 +55,7 @@ async fn main() -> std::process::ExitCode {
     };
     let logger = make_logger(config.server.log_level);
     let port = config.server.port;
+    let passive_ports = config.server.passive_ports.to_range();
     let kafka_config = config.kafka;
 
     if kafka_config.security_protocol == SecurityProtocol::Plaintext {
@@ -82,7 +83,7 @@ async fn main() -> std::process::ExitCode {
             .user_detail_provider(Arc::new(user_detail_provider))
             .logger(logger.clone())
             .greeting(server_greeting)
-            .passive_ports(50000..=65535)
+            .passive_ports(passive_ports)
             .site_command("send", LoggedIn(KafkaSendHandler))
             .site_command("topics", LoggedIn(TopicsHandler::new(metadata_timeout)))
             .site_command("topic", LoggedIn(TopicHandler::new(metadata_timeout)))

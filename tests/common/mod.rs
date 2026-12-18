@@ -39,9 +39,17 @@ impl TestServer {
     /// Spawns the server on a free port, backed by its own in-process mock Kafka
     /// cluster and the topic `rust-topic`.
     pub fn start() -> Self {
+        Self::start_with_server_settings("")
+    }
+
+    /// Like [`TestServer::start`], with `server_settings` as the lines of the `[server]` table.
+    pub fn start_with_server_settings(server_settings: &str) -> Self {
         let cluster = MockCluster::new(1).expect("failed to start the mock Kafka cluster");
         let mut server = Self::start_with_config(&format!(
             r#"
+                [server]
+                {server_settings}
+
                 [kafka]
                 brokers = "{}"
                 default_topic = "rust-topic"

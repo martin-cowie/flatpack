@@ -2,6 +2,9 @@
 # TCP port the FTP server listens on
 port = 2121
 
+# Ports for passive-mode data transfers, as "<first>-<last>"
+passive_ports = "50000-65535"
+
 # trace, debug, info, warn or error
 log_level = "info"
 
