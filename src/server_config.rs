@@ -54,9 +54,10 @@ impl FromStr for PortRange {
         let first: u16 = first.trim().parse().map_err(|_| invalid())?;
         let last: u16 = last.trim().parse().map_err(|_| invalid())?;
         if first == 0 || first > last {
-            return Err(invalid());
+            Err(invalid())
+        } else {
+            Ok(PortRange(first..=last))
         }
-        Ok(PortRange(first..=last))
     }
 }
 
