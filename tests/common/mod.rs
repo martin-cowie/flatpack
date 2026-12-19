@@ -7,6 +7,7 @@
 #![allow(dead_code)]
 
 pub mod sasl_kafka;
+pub mod tls;
 
 use rdkafka::mocking::MockCluster;
 use rdkafka::producer::DefaultProducerContext;
@@ -61,12 +62,21 @@ impl TestServer {
     }
 
     pub fn start_with_config(config_toml: &str) -> Self {
+        Self::start_with_files(config_toml, &[])
+    }
+
+    /// Like [`TestServer::start_with_config`], first writing each `(name, content)` of `files`
+    /// into the server's working directory.
+    pub fn start_with_files(config_toml: &str, files: &[(&str, &str)]) -> Self {
         let turn = ONE_SERVER_AT_A_TIME
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         let dir = tempfile::tempdir().unwrap();
         let port = free_port();
         std::fs::write(dir.path().join("config.toml"), with_port(config_toml, port)).unwrap();
+        for (name, content) in files {
+            std::fs::write(dir.path().join(name), content).unwrap();
+        }
 
         let child = Command::new(env!("CARGO_BIN_EXE_flatpack"))
             .current_dir(dir.path())
@@ -260,8 +270,8 @@ fn free_port() -> u16 {
 
 /// A minimal, blocking FTP client, just enough to drive the commands this
 /// server implements.
-pub struct FtpClient {
-    reader: BufReader<TcpStream>,
+pub struct FtpClient<S: Read + Write = TcpStream> {
+    reader: BufReader<S>,
 }
 
 impl FtpClient {
@@ -276,52 +286,6 @@ impl FtpClient {
             "unexpected greeting: {greeting}"
         );
         client
-    }
-
-    pub fn login(&mut self, username: &str, password: &str) -> String {
-        self.command(&format!("USER {username}"));
-        self.command(&format!("PASS {password}"))
-    }
-
-    /// Sends one command line and returns the (possibly multi-line) response.
-    pub fn command(&mut self, line: &str) -> String {
-        let stream = self.reader.get_mut();
-        write!(stream, "{line}\r\n").unwrap();
-        self.read_response()
-    }
-
-    /// Sends one command line and asserts that the response starts with `code`.
-    ///
-    /// Returns the (possibly multi-line) response.
-    pub fn command_expecting(&mut self, code: &str, line: &str) -> String {
-        let result = self.command(line);
-        assert!(result.starts_with(code), "{line} failed: {result}");
-        result
-    }
-
-    fn read_response(&mut self) -> String {
-        let mut first_line = String::new();
-        self.reader.read_line(&mut first_line).unwrap();
-
-        // "123-" (as opposed to "123 ") starts a multi-line reply that ends
-        // with a line starting "123 ".
-        if first_line.len() > 3 && first_line.as_bytes()[3] == b'-' {
-            let code = &first_line[0..3];
-            let terminator = format!("{code} ");
-            let mut full = first_line.clone();
-            loop {
-                let mut line = String::new();
-                self.reader.read_line(&mut line).unwrap();
-                let done = line.starts_with(&terminator);
-                full.push_str(&line);
-                if done {
-                    break;
-                }
-            }
-            full
-        } else {
-            first_line
-        }
     }
 
     /// Enters passive mode and returns a connected data-channel stream.
@@ -362,6 +326,54 @@ impl FtpClient {
         drop(data);
 
         (self.read_response(), content)
+    }
+}
+
+impl<S: Read + Write> FtpClient<S> {
+    pub fn login(&mut self, username: &str, password: &str) -> String {
+        self.command(&format!("USER {username}"));
+        self.command(&format!("PASS {password}"))
+    }
+
+    /// Sends one command line and returns the (possibly multi-line) response.
+    pub fn command(&mut self, line: &str) -> String {
+        let stream = self.reader.get_mut();
+        write!(stream, "{line}\r\n").unwrap();
+        self.read_response()
+    }
+
+    /// Sends one command line and asserts that the response starts with `code`.
+    ///
+    /// Returns the (possibly multi-line) response.
+    pub fn command_expecting(&mut self, code: &str, line: &str) -> String {
+        let result = self.command(line);
+        assert!(result.starts_with(code), "{line} failed: {result}");
+        result
+    }
+
+    pub fn read_response(&mut self) -> String {
+        let mut first_line = String::new();
+        self.reader.read_line(&mut first_line).unwrap();
+
+        // "123-" (as opposed to "123 ") starts a multi-line reply that ends
+        // with a line starting "123 ".
+        if first_line.len() > 3 && first_line.as_bytes()[3] == b'-' {
+            let code = &first_line[0..3];
+            let terminator = format!("{code} ");
+            let mut full = first_line.clone();
+            loop {
+                let mut line = String::new();
+                self.reader.read_line(&mut line).unwrap();
+                let done = line.starts_with(&terminator);
+                full.push_str(&line);
+                if done {
+                    break;
+                }
+            }
+            full
+        } else {
+            first_line
+        }
     }
 }
 

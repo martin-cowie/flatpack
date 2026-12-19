@@ -9,6 +9,12 @@ passive_ports = "50000-65535"
 # trace, debug, info, warn or error
 log_level = "info"
 
+# FTP over TLS. With this table, clients must use TLS on both the control and data connections;
+# without it, everything is sent in clear text. Both files are PEM. See the README.
+# [ftps]
+# certificate_file = "cert.pem"
+# key_file = "key.pem"
+
 [kafka]
 brokers = "localhost:19092"
 default_topic = "rust-topic"

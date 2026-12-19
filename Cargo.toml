@@ -40,3 +40,5 @@ unftp-site-hash = "0.2.0"
 tempfile = "3.27.0"
 testcontainers = "0.27"
 testcontainers-modules = { version = "0.15.0", features = ["kafka"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }

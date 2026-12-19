@@ -10,8 +10,9 @@
 An in-memory FTP server built with [libunftp](https://github.com/bolcom/libunftp), which forwards
 uploaded files to [Apache Kafka](https://kafka.apache.org/) on request.
 
-> **Not for untrusted networks.** Nothing is encrypted: FTP usernames and passwords, which are Kafka
-> credentials, cross the network in clear text. See [Authentication](#authentication).
+> **Take care on untrusted networks.** FTP is unencrypted unless you [configure FTPS](#ftps): usernames
+> and passwords, which are Kafka credentials, otherwise cross the network in clear text. Traffic to Kafka
+> is never encrypted. See [Authentication](#authentication).
 
 ## Yes, but .. *why*?
 
@@ -30,6 +31,7 @@ In the unlikely case that you find this useful then give this repo a star.
 ## Features
 
 - FTP authentication is handled by the Kafka cluster: the FTP username and password are the user's Kafka credentials
+- Optional [FTPS](#ftps) (explicit, `AUTH TLS`) on both the control and data connections
 - Each FTP Session gets its own isolated in-memory storage, reset when the Session ends
 - Supports upload (`STOR`), download (`RETR`), delete (`DELE`), and rename (`RNFR`/`RNTO`)
 - Files live in a single flat namespace — subdirectories (`MKD`/`RMD`) are not supported
@@ -76,6 +78,38 @@ An optional `[server]` table holds settings for the server itself:
 The server won't start if `brokers` or `default_topic` is missing, if `sasl_mechanism` is missing under
 `SASL_PLAINTEXT`, or if `security_protocol` or `sasl_mechanism` has an unsupported value.
 
+### FTPS
+
+An optional `[ftps]` table turns on FTP over TLS:
+
+```toml
+[ftps]
+certificate_file = "cert.pem"
+key_file = "key.pem"
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `certificate_file` | Yes | PEM file holding the server's certificate chain |
+| `key_file` | Yes | PEM file holding its private key, without a passphrase |
+
+Relative paths are resolved against the working directory, not the directory of `config.toml`.
+
+With `[ftps]`, TLS is compulsory: a client must send `AUTH TLS` before logging in, and `PROT P` before
+transferring data. Data connections must also resume the control connection's TLS session. Only explicit
+FTPS is offered, on the usual port; there is no implicit FTPS. The files are read at startup, so restart
+the server after renewing a certificate. Client certificates are not supported.
+
+Without `[ftps]`, the server runs unencrypted and logs a warning at startup.
+
+For development, create a self-signed certificate:
+
+```sh
+openssl req -x509 -newkey rsa:2048 -nodes -days 365 -keyout key.pem -out cert.pem \
+  -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+  -addext "basicConstraints=critical,CA:FALSE"
+```
+
 ## Authentication
 
 The server keeps no user accounts. A login succeeds only if the Kafka cluster accepts the username and
@@ -86,8 +120,8 @@ password the FTP client supplies, and the Session then publishes to Kafka as tha
 - **`SASL_PLAINTEXT`**: the credentials are sent to Kafka using the configured mechanism. Prefer
   `SCRAM-SHA-256` or `SCRAM-SHA-512`, which never send the password to Kafka; `PLAIN` does.
 
-Traffic is not encrypted: FTP passwords cross the network in clear text, and
-Kafka messages are unencrypted. Every login costs a round trip to the broker, and no
+FTP traffic is encrypted only with [FTPS](#ftps) configured; without it, FTP passwords cross the network
+in clear text. Traffic between the server and Kafka is never encrypted. Every login costs a round trip to the broker, and no
 logins succeed while the broker is unreachable.
 
 ## Installing
@@ -177,6 +211,13 @@ Connect with any FTP client. Example using `lftp`:
 lftp -u alice,password123 ftp://127.0.0.1:2121
 ```
 
+With [FTPS](#ftps) configured, have the client trust the certificate. For the self-signed one above:
+
+```sh
+lftp -e "set ssl:ca-file cert.pem; set ftp:ssl-force true" -u alice,password123 ftp://localhost:2121
+curl --ssl-reqd --cacert cert.pem -u alice:password123 -T message.json ftp://localhost:2121/
+```
+
 ### Supported commands
 
 | Command | Description |
@@ -232,7 +273,8 @@ Runs the unit tests (in `src/`) and a black-box integration suite (`tests/ftp_in
 spawns the real `flatpack` binary and drives it as an FTP client would, over TCP. It also runs
 `tests/kafka_mock_integration.rs`, which runs the server against librdkafka's in-process mock Kafka
 cluster, checking that `SITE SEND` delivers payload, key and headers, and that `SITE TOPICS` and
-`SITE TOPIC` list the topics and set the Session topic. None of these needs any external services.
+`SITE TOPIC` list the topics and set the Session topic, and `tests/ftps_integration.rs`, which drives
+it over TLS. None of these needs any external services.
 
 Further end-to-end tests, `tests/kafka_integration.rs` and `tests/kafka_sasl_integration.rs`, run
 against a real Kafka broker started via [testcontainers](https://testcontainers.com/). They require a
