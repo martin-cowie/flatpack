@@ -23,6 +23,10 @@ The name hides FTP and Kafka in its capitals, FlaTPacK. Formerly "ftp-kafka", th
 
 In the unlikely case that you find this useful then give this repo a star. 
 
+### Example
+
+![Uploading a file over FTP and publishing it to Kafka with SITE SEND](docs/vhs/demo.gif)
+
 ## Features
 
 - FTP authentication is handled by the Kafka cluster: the FTP username and password are the user's Kafka credentials
@@ -136,6 +140,35 @@ The server listens on `0.0.0.0:2121`, or on the `[server] port` from `config.tom
 
 The server reads `config.toml` from the current directory. Use `--config <path>` (or `-c`) to read a different file.
 
+### Running in Docker
+
+The [`Dockerfile`](Dockerfile) builds an image whose entry point is `flatpack`, reading `/etc/flatpack/config.toml`:
+
+```sh
+docker build -t flatpack .
+docker run --rm -v "$PWD/config.toml:/etc/flatpack/config.toml:ro" \
+  -p 2121:2121 -p 40000-40099:40000-40099 flatpack
+```
+
+Inside the container, `localhost` is the container itself, so `[kafka] brokers` must name an address the container can reach: another container on a shared Docker network, or `host.docker.internal` for Kafka on the host.
+
+Passive-mode data transfers need ports published too. Publishing the default `50000-65535` range is very slow, and fails if the host already uses any of those ports, so set a small range outside the ephemeral block in `config.toml` and publish exactly that range:
+
+```toml
+[server]
+passive_ports = "40000-40099"
+```
+
+[`docs/vhs/compose.yaml`](docs/vhs/compose.yaml) runs a complete demonstration: a single Redpanda broker, Flatpack listening on the default FTP port 21 as host `flatpack`, and an `lftp` client container on the same private network. It also publishes port 21 and passive ports 40000–40099 on `127.0.0.1` only, so an `lftp` on your machine can connect to `localhost`, or to `flatpack` if you add `127.0.0.1 flatpack` to `/etc/hosts`:
+
+```sh
+cd docs/vhs
+docker compose up -d --build --wait flatpack
+docker compose run --rm client
+```
+
+Then, in the client's shell, `lftp flatpack`. Run `docker compose down` afterwards. `make` in the same directory re-records `demo.gif`.
+
 ## Usage
 
 Connect with any FTP client. Example using `lftp`:
@@ -188,10 +221,6 @@ for the rest of the Session, and is refused with `550` if the topic does not exi
 sets it; a name Kafka would reject gets `501`, and an existing topic or a refusal by the broker gets
 `550`. Creating a topic needs the Session's credentials to be allowed to, and keeps the login's
 Kafka credentials in memory for the Session (see ADR 0002).
-
-### Example session
-
-![Uploading a file over FTP and publishing it to Kafka with SITE SEND](docs/vhs/demo.gif)
 
 ## Testing
 

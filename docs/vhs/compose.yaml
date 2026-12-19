@@ -1,0 +1,42 @@
+name: flatpack-demo
+
+services:
+  redpanda:
+    image: redpandadata/redpanda:latest
+    command: >
+      redpanda start --mode dev-container --smp 1
+      --kafka-addr internal://0.0.0.0:9092
+      --advertise-kafka-addr internal://redpanda:9092
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "info", "-X", "brokers=redpanda:9092"]
+      interval: 3s
+      timeout: 10s
+      retries: 20
+
+  flatpack:
+    build: ../..
+    ports:
+      - "127.0.0.1:21:21"
+      - "127.0.0.1:40000-40099:40000-40099"
+    volumes:
+      - ./config.toml:/etc/flatpack/config.toml:ro
+    depends_on:
+      redpanda:
+        condition: service_healthy
+
+  client:
+    profiles: ["client"]
+    build:
+      dockerfile_inline: |
+        FROM alpine
+        RUN apk add --no-cache lftp
+    working_dir: /demo
+    environment:
+      PS1: "$$ "
+    volumes:
+      - ./message.json:/demo/message.json:ro
+    depends_on:
+      - flatpack
+    command: sh
+    stdin_open: true
+    tty: true

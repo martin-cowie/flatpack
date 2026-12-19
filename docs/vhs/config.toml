@@ -1,0 +1,7 @@
+[server]
+port = 21
+passive_ports = "40000-40099"
+
+[kafka]
+brokers = "redpanda:9092"
+default_topic = "demo-topic"
