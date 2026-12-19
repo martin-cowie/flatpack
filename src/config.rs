@@ -1,15 +1,17 @@
 use serde::Deserialize;
 use std::path::Path;
 
+use crate::ftps::FtpsConfig;
 use crate::kafka::KafkaConfig;
 use crate::server_config::ServerConfig;
 
-/// The whole of `config.toml`: an optional `[server]` table and a required `[kafka]` table.
+/// The whole of `config.toml`: optional `[server]` and `[ftps]` tables, and a required `[kafka]` table.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default)]
     pub server: ServerConfig,
+    pub ftps: Option<FtpsConfig>,
     pub kafka: KafkaConfig,
 }
 
