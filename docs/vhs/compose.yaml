@@ -15,6 +15,9 @@ services:
 
   flatpack:
     build: ../..
+    ports:
+      - "21:21"
+      - "40000-40099:40000-40099"
     volumes:
       - ./config.toml:/etc/flatpack/config.toml:ro
     depends_on:
