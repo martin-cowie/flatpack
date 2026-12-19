@@ -20,6 +20,15 @@ Type "lftp flatpack"
 Enter
 Sleep 1s
 
+Type "Log into Flatpack with my Kafka creds"
+Sleep 3s
+Backspace@100ms 37
+Type "user alice"
+Enter
+Type "password123"
+Enter
+
+
 Type "put message.json"
 Enter
 Sleep 1s
