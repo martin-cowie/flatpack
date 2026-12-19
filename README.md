@@ -155,7 +155,7 @@ Passive-mode data transfers need ports published too. Publishing the default `50
 passive_ports = "40000-40099"
 ```
 
-[`docs/vhs/compose.yaml`](docs/vhs/compose.yaml) runs a complete demonstration: a single Kafka broker, Flatpack listening on the default FTP port 21 as host `flatpack`, and an `lftp` client container on the same private network, so nothing is published to your machine:
+[`docs/vhs/compose.yaml`](docs/vhs/compose.yaml) runs a complete demonstration: a single Redpanda broker, Flatpack listening on the default FTP port 21 as host `flatpack`, and an `lftp` client container on the same private network, so nothing is published to your machine:
 
 ```sh
 cd docs/vhs

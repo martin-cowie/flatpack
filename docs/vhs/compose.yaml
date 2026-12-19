@@ -1,21 +1,14 @@
 name: flatpack-demo
 
 services:
-  kafka:
-    image: apache/kafka:latest
-    environment:
-      KAFKA_NODE_ID: 1
-      KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+  redpanda:
+    image: redpandadata/redpanda:latest
+    command: >
+      redpanda start --mode dev-container --smp 1
+      --kafka-addr internal://0.0.0.0:9092
+      --advertise-kafka-addr internal://redpanda:9092
     healthcheck:
-      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      test: ["CMD", "rpk", "cluster", "info", "-X", "brokers=redpanda:9092"]
       interval: 3s
       timeout: 10s
       retries: 20
@@ -25,7 +18,7 @@ services:
     volumes:
       - ./config.toml:/etc/flatpack/config.toml:ro
     depends_on:
-      kafka:
+      redpanda:
         condition: service_healthy
 
   client:
