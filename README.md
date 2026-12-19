@@ -23,6 +23,10 @@ The name hides FTP and Kafka in its capitals, FlaTPacK. Formerly "ftp-kafka", th
 
 In the unlikely case that you find this useful then give this repo a star. 
 
+### Example
+
+![Uploading a file over FTP and publishing it to Kafka with SITE SEND](docs/vhs/demo.gif)
+
 ## Features
 
 - FTP authentication is handled by the Kafka cluster: the FTP username and password are the user's Kafka credentials
@@ -217,10 +221,6 @@ for the rest of the Session, and is refused with `550` if the topic does not exi
 sets it; a name Kafka would reject gets `501`, and an existing topic or a refusal by the broker gets
 `550`. Creating a topic needs the Session's credentials to be allowed to, and keeps the login's
 Kafka credentials in memory for the Session (see ADR 0002).
-
-### Example session
-
-![Uploading a file over FTP and publishing it to Kafka with SITE SEND](docs/vhs/demo.gif)
 
 ## Testing
 
