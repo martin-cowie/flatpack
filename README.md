@@ -159,7 +159,7 @@ Passive-mode data transfers need ports published too. Publishing the default `50
 passive_ports = "40000-40099"
 ```
 
-[`docs/vhs/compose.yaml`](docs/vhs/compose.yaml) runs a complete demonstration: a single Redpanda broker, Flatpack listening on the default FTP port 21 as host `flatpack`, and an `lftp` client container on the same private network. It also publishes port 21 and passive ports 40000–40099, so an `lftp` on your machine can connect to `localhost`, or to `flatpack` if you add `127.0.0.1 flatpack` to `/etc/hosts`:
+[`docs/vhs/compose.yaml`](docs/vhs/compose.yaml) runs a complete demonstration: a single Redpanda broker, Flatpack listening on the default FTP port 21 as host `flatpack`, and an `lftp` client container on the same private network. It also publishes port 21 and passive ports 40000–40099 on `127.0.0.1` only, so an `lftp` on your machine can connect to `localhost`, or to `flatpack` if you add `127.0.0.1 flatpack` to `/etc/hosts`:
 
 ```sh
 cd docs/vhs

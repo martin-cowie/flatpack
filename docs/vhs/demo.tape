@@ -34,11 +34,11 @@ Type "!md5sum message.json"
 Enter
 Type "The local and remote files match"
 Sleep 3s
-Backspace@100ms 43
+Backspace@100ms 32
 
 Type "Let's send the message to Kafka"
 Sleep 3s
-Backspace@100ms 35
+Backspace@100ms 31
 
 Type "site send message.json"
 Enter
