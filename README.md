@@ -66,6 +66,7 @@ An optional `[server]` table holds settings for the server itself:
 | Field | Required | Meaning |
 |---|---|---|
 | `port` | No (default `2121`) | TCP port the FTP server listens on |
+| `passive_ports` | No (default `"50000-65535"`) | Ports the server may open for passive-mode data transfers, as `"<first>-<last>"`. Each concurrent transfer uses one, so size the range for your clients. In Docker, publish exactly this range, and keep it small and outside your operating system's ephemeral range (49152–65535 on macOS and most Linux), where the host may already hold a port |
 | `log_level` | No (default `info`) | Least severe messages logged: `trace`, `debug`, `info`, `warn` or `error` |
 
 The server won't start if `brokers` or `default_topic` is missing, if `sasl_mechanism` is missing under
@@ -131,7 +132,7 @@ The binary is written to `target/release/flatpack`.
 cargo run
 ```
 
-The server listens on `0.0.0.0:2121`, or on the `[server] port` from `config.toml`. Passive mode ports are `50000–65535`.
+The server listens on `0.0.0.0:2121`, or on the `[server] port` from `config.toml`. Passive mode ports are `50000–65535`, or the `[server] passive_ports` range.
 
 The server reads `config.toml` from the current directory. Use `--config <path>` (or `-c`) to read a different file.
 
